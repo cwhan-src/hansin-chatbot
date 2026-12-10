@@ -1,0 +1,7 @@
+.env
+hansin_memory.json
+hansin_memory.tmp
+hansin_memory.broken_*.json
+hansin_history.json
+logs/
+__pycache__/

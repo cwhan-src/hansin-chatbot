@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한신</title>
+<style>
+  :root { --bg:#f6f5f1; --panel:#fff; --ink:#1f2328; --muted:#5b6068; --line:#e3e1da; --accent:#1f6f5c; --accent-ink:#17584a; --accent-soft:#e3f1ec; --col:800px; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.6 system-ui, "Malgun Gothic", sans-serif; background:var(--bg); color:var(--ink); }
+  button { font:inherit; color:inherit; border:1px solid var(--line); background:var(--panel); border-radius:8px; padding:6px 12px; cursor:pointer; white-space:nowrap; }
+  button:hover { border-color:var(--accent); }
+  button:focus-visible, input:focus-visible, summary:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .icon { width:36px; height:36px; padding:0; border-radius:50%; display:inline-grid; place-items:center; font-size:18px; line-height:1; }
+
+  /* 상단 바: 제목 · 상태 · 아이콘 2개 */
+  header { position:sticky; top:0; z-index:5; background:color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter:blur(6px); }
+  header .bar { max-width:var(--col); margin:0 auto; display:flex; align-items:center; gap:10px; padding:12px 20px; }
+  header h1 { font-size:17px; margin:0; }
+  header .status { color:var(--muted); font-size:12.5px; margin-right:auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+
+  /* 단일 컬럼 대화 */
+  #log { max-width:var(--col); margin:0 auto; padding:12px 20px 140px; display:flex; flex-direction:column; gap:18px; }
+  .msg { max-width:78%; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .me { align-self:flex-end; background:var(--accent); color:#fff; padding:9px 14px; border-radius:18px 18px 4px 18px; }
+  .bot, .proactive { align-self:flex-start; }
+  .bot .text { padding:2px 0; }
+  .proactive .text { background:var(--accent-soft); padding:9px 14px; border-radius:4px 18px 18px 18px; }
+  .tag { display:block; font-size:12px; color:var(--accent-ink); font-weight:600; margin-bottom:3px; }
+  .opts { display:flex; gap:6px; margin-top:8px; flex-wrap:wrap; }
+  .opts button { border-radius:999px; }
+  .sys { align-self:center; color:var(--muted); font-size:13px; }
+  details.why { margin-top:4px; font-size:12.5px; color:var(--muted); }
+  details.why summary { cursor:pointer; width:max-content; list-style:none; }
+  details.why summary::before { content:"▸ "; }
+  details.why[open] summary::before { content:"▾ "; }
+  details.why .body { margin-top:4px; padding:8px 10px; border-left:2px solid var(--line); white-space:pre-wrap; }
+  details.why b { color:var(--accent-ink); }
+  .skill { display:inline-block; margin-left:6px; padding:0 7px; border-radius:999px; background:var(--accent-soft); color:var(--accent-ink); font-size:11.5px; }
+
+  /* 하단에 떠 있는 입력창 */
+  .composer { position:fixed; left:0; right:0; bottom:0; padding:12px 20px 18px; background:linear-gradient(transparent, var(--bg) 35%); }
+  #send { max-width:var(--col); margin:0 auto; display:flex; align-items:center; gap:8px; background:var(--panel); border:1px solid var(--line); border-radius:28px; padding:6px 6px 6px 18px; box-shadow:0 4px 18px rgba(0,0,0,.06); }
+  #send input { flex:1; min-width:0; font:inherit; border:0; outline:none; background:transparent; padding:8px 0; }
+  #send .icon { background:var(--accent); color:#fff; border-color:var(--accent); width:40px; height:40px; }
+
+  /* 오른쪽 드로어 (기본 접힘) */
+  #scrim { position:fixed; inset:0; background:rgba(20,22,25,.28); opacity:0; pointer-events:none; transition:opacity .2s; z-index:9; }
+  #drawer { position:fixed; top:0; right:0; bottom:0; width:min(380px, 92vw); background:var(--panel); border-left:1px solid var(--line); z-index:10;
+            transform:translateX(100%); transition:transform .25s ease; display:flex; flex-direction:column; visibility:hidden; }
+  body.drawer-open #drawer { transform:none; visibility:visible; }
+  body.drawer-open #scrim { opacity:1; pointer-events:auto; }
+  #drawer .top { display:flex; align-items:center; gap:8px; padding:14px 16px 8px; }
+  #drawer .top h2 { font-size:15px; margin:0 auto 0 0; }
+  [role=tablist] { display:flex; gap:4px; padding:0 16px; border-bottom:1px solid var(--line); }
+  [role=tab] { border:0; border-bottom:2px solid transparent; border-radius:0; padding:8px 12px; color:var(--muted); background:none; }
+  [role=tab][aria-selected=true] { color:var(--ink); border-bottom-color:var(--accent); font-weight:600; }
+  [role=tabpanel] { padding:14px 16px; overflow-y:auto; flex:1; }
+  [role=tabpanel] ul { list-style:none; margin:10px 0 0; padding:0; font-size:14px; }
+  [role=tabpanel] li { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:7px 0; border-bottom:1px solid var(--line); }
+  [role=tabpanel] li button { padding:2px 10px; font-size:12.5px; flex-shrink:0; }
+  .row { display:flex; flex-wrap:nowrap; gap:6px; }
+  .row input { font:inherit; font-size:14px; padding:6px 8px; border:1px solid var(--line); border-radius:8px; min-width:0; }
+  .row input[type=time] { flex:0 0 auto; min-width:9em; }  /* "오후 03:10"이 잘리지 않게 */
+  .row input[type=text] { flex:1 1 auto; }
+  .hint, .empty { color:var(--muted); font-size:13px; }
+  .foot { padding:12px 16px; border-top:1px solid var(--line); display:flex; gap:8px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>한신</h1>
+    <span class="status" id="status">연결 중…</span>
+    <button id="tick" class="icon" type="button" title="지금 먼저 말 걸기 판단" aria-label="지금 먼저 말 걸기 판단">⟳</button>
+    <button id="openDrawer" class="icon" type="button" title="일정·기억·알림" aria-label="일정·기억·알림 패널 열기" aria-controls="drawer" aria-expanded="false">⋯</button>
+  </div>
+</header>
+
+<main id="log" aria-live="polite"></main>
+
+<div class="composer">
+  <form id="send">
+    <input id="text" autocomplete="off" placeholder="한신에게 말하기" aria-label="메시지">
+    <button class="icon" aria-label="보내기" title="보내기">↑</button>
+  </form>
+</div>
+
+<div id="scrim"></div>
+<aside id="drawer" aria-label="일정·기억·알림" aria-hidden="true">
+  <div class="top">
+    <h2>한신 패널</h2>
+    <button id="closeDrawer" class="icon" type="button" aria-label="패널 닫기" title="닫기">✕</button>
+  </div>
+  <div role="tablist">
+    <button role="tab" id="tab-schedule" aria-controls="p-schedule" aria-selected="true">일정</button>
+    <button role="tab" id="tab-memories" aria-controls="p-memories" aria-selected="false">기억</button>
+    <button role="tab" id="tab-reminders" aria-controls="p-reminders" aria-selected="false">알림</button>
+  </div>
+  <section role="tabpanel" id="p-schedule" aria-labelledby="tab-schedule">
+    <form class="row" id="schedForm">
+      <input type="time" id="sTime" required aria-label="시간">
+      <input type="text" id="sTitle" required placeholder="제목" aria-label="일정 제목">
+      <button>추가</button>
+    </form>
+    <ul id="schedule"></ul>
+  </section>
+  <section role="tabpanel" id="p-memories" aria-labelledby="tab-memories" hidden>
+    <div class="hint">대화에서 한신이 기억하기로 한 것</div>
+    <ul id="memories"></ul>
+  </section>
+  <section role="tabpanel" id="p-reminders" aria-labelledby="tab-reminders" hidden>
+    <div class="hint">대화로 "몇 시에 알려줘"라고 하면 여기에 예약된다</div>
+    <ul id="reminders"></ul>
+  </section>
+  <div class="foot"><button id="notify" type="button">브라우저 알림 켜기</button></div>
+</aside>
+
+<script>
+const $ = id => document.getElementById(id);
+let lastEvent = 0, busy = false;
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+// 판단 근거는 기본 숨김. 메시지마다 "근거 보기"로만 펼친다.
+function why(decision, reason, trigger, skill) {
+  const d = el("details", "why"), body = el("div", "body");
+  d.append(el("summary", null, "근거 보기"));
+  body.append(el("b", null, decision || "?"), document.createTextNode(trigger ? ` · ${trigger}` : ""));
+  if (skill) body.append(el("span", "skill", `스킬: ${skill}`));
+  body.append(document.createTextNode("\n" + (reason || "(근거 없음)")));
+  d.append(body);
+  return d;
+}
+
+function add(cls, text, opts = {}) {
+  const m = el("div", "msg " + cls);
+  if (opts.tag) m.append(el("span", "tag", opts.tag));
+  m.append(el("div", "text", text));
+  if (opts.decision) m.append(why(opts.decision, opts.reason, opts.trigger, opts.skill));
+  $("log").append(m);
+  window.scrollTo(0, document.documentElement.scrollHeight);  // #log 하단 여백이 떠 있는 입력창 높이를 비워 둔다
+  return m;
+}
+
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || r.status);
+  return data;
+}
+
+function list(id, items, empty, row) {
+  const ul = $(id); ul.replaceChildren();
+  if (!items.length) ul.append(el("li", "empty", empty));
+  items.forEach(x => ul.append(row(x)));
+}
+
+function itemWithButton(text, label, onclick) {
+  const li = el("li"), b = el("button", null, label);
+  b.onclick = onclick; li.append(el("span", null, text), b);
+  return li;
+}
+
+function render(s) {
+  $("status").textContent = s.test_mode
+    ? `테스트 모드 · 오늘 먼저 말 건 횟수 ${s.sent_today}`
+    : `${s.idle_min}분 무응답 시 판단 · 오늘 먼저 말 건 횟수 ${s.sent_today}/${s.daily_cap} (수준 ${s.proactivity})`;
+  list("schedule", s.schedule, "일정 없음", x => el("li", null, `${x.at}  ${x.title}`));
+  list("reminders", s.reminders, "없음", r => itemWithButton(`${r.at}  ${r.text}`, "취소", async () => render(await api("/api/reminder/delete", { id: r.id }))));
+  list("memories", s.memories, "아직 없음", m => itemWithButton(m.fact, "지우기", async () => render(await api("/api/memory/delete", { id: m.id }))));
+}
+
+async function refresh() { try { render(await api("/api/state")); } catch (e) { $("status").textContent = "서버 연결 안 됨"; } }
+
+async function send(text) {
+  if (busy || !text) return;
+  busy = true; add("me", text);
+  const wait = add("sys", "한신이 생각 중…");
+  try {
+    const r = await api("/api/chat", { text });
+    wait.remove(); add("bot", r.message, { decision: r.decision, reason: r.reason, trigger: "답변", skill: r.skill });
+    poll();  // 방금 예약한 알림이 이미 시각이 됐으면 바로 보이게
+  } catch (e) { wait.textContent = "오류: " + e.message; }
+  busy = false; refresh();
+}
+
+async function poll() {
+  try {
+    const evs = await api("/api/events?since=" + lastEvent);
+    for (const e of evs) {
+      lastEvent = e.id;
+      if (!e.message) continue;  // SILENT 판단은 화면에 쌓지 않는다(logs/에 남음)
+      const m = add("proactive", e.message, { tag: e.decision === "REMINDER" ? `예약 알림 (${e.at})` : `한신이 먼저 (${e.at})`,
+                                              decision: e.decision, reason: e.reason, trigger: e.trigger });
+      if (e.options.length) {
+        const box = el("div", "opts");
+        e.options.forEach(o => { const b = el("button", null, o); b.onclick = () => { box.remove(); send(o); }; box.append(b); });
+        m.insertBefore(box, m.querySelector("details"));
+      }
+      if (document.hidden && "Notification" in window && Notification.permission === "granted") new Notification("한신", { body: e.message });
+    }
+    if (evs.length) refresh();
+  } catch (e) {}
+}
+
+// 드로어
+function drawer(open) {
+  document.body.classList.toggle("drawer-open", open);
+  $("drawer").setAttribute("aria-hidden", String(!open));
+  $("openDrawer").setAttribute("aria-expanded", String(open));
+  (open ? $("closeDrawer") : $("openDrawer")).focus();
+}
+$("openDrawer").onclick = () => drawer(true);
+$("closeDrawer").onclick = $("scrim").onclick = () => drawer(false);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("drawer-open")) drawer(false); });
+document.querySelectorAll("[role=tab]").forEach(t => t.onclick = () => {
+  document.querySelectorAll("[role=tab]").forEach(x => { x.setAttribute("aria-selected", String(x === t)); $(x.getAttribute("aria-controls")).hidden = x !== t; });
+});
+
+$("send").onsubmit = e => { e.preventDefault(); const t = $("text").value.trim(); $("text").value = ""; send(t); };
+$("schedForm").onsubmit = async e => {
+  e.preventDefault();
+  try { render(await api("/api/schedule", { time: $("sTime").value, title: $("sTitle").value })); $("sTitle").value = ""; }
+  catch (err) { add("sys", err.message); }
+};
+$("tick").onclick = async () => { $("tick").disabled = true; try { await api("/api/tick", {}); await poll(); } catch (e) { add("sys", "오류: " + e.message); } $("tick").disabled = false; };
+$("notify").onclick = async () => { if ("Notification" in window) $("notify").textContent = (await Notification.requestPermission()) === "granted" ? "알림 켜짐" : "알림 거부됨"; };
+
+(async () => {
+  await refresh();
+  try {  // 지난 실행의 대화를 이어서 보여 준다
+    for (const m of await api("/api/history")) add(m.role, m.text, m.role === "bot" ? { decision: m.decision, reason: m.reason, trigger: "답변", skill: m.skill } : {});
+  } catch (e) {}
+  const wait = add("sys", "한신이 먼저 말을 걸지 판단하는 중…");
+  try { await api("/api/open", {}); await poll(); } catch (e) { add("sys", "오류: " + e.message); }
+  wait.remove();
+  setInterval(poll, 5000); setInterval(refresh, 30000);
+})();
+</script>
+</body>
+</html>

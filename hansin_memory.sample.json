@@ -1,0 +1,13 @@
+{
+  "next_id": 3,
+  "memories": [
+    {"id": "m1", "fact": "답변은 세 줄 이내 선호", "saved": "2026-12-01"},
+    {"id": "m2", "fact": "미팅 전 고객사 최근 이슈 요약을 원함", "saved": "2026-12-01"}
+  ],
+  "muted_topics": [],
+  "schedule": [{"at": "2026-12-05T09:30", "title": "A사 미팅(예시)"}],
+  "proactive_log": [],
+  "next_rid": 1,
+  "reminders": [],
+  "notes": []
+}
